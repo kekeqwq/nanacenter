@@ -1,0 +1,169 @@
+# NanaCenter 3.5
+
+给阉割了系统控制中心的 **Android 11 墨水屏阅读器** 用的根权限控制中心。
+
+物理 **中心键 KEY_F1**（`gpio-keys`）呼出；再按或点面板下方空白处关闭。无浮动图标。无动画。黑白线稿。点按反色只作瞬间反馈。
+
+纯 Java。Magisk 只负责开机后用 `app_process` 拉起 **uid 0** 的 `KeyDaemon`：进程内 `EVIOCGRAB` KEY_F1，再 `am start` 面板。运行时按键不走 `su`，没有 native。`post-fs-data.sh` 为空，不会卡开机动画。
+
+- 返回 `‹`  → `KEYCODE_BACK`，立刻关面板
+- 主页 `□`  → 回桌面，立刻关面板
+- 清进程 `×`  → `am force-stop` 第三方应用（留桌面和自己），系统 Toast 报个数
+- 自动旋转 / 已锁定 → 只写 `Settings.System.ACCELEROMETER_ROTATION`
+
+包名：`io.github.kekeqwq.nanacenter`  
+版本：**3.5**（versionCode 35）  
+日期：2026-08-28  
+许可：GNU GPL v3 或更新版本
+
+## 依赖
+
+- 已 root 的 Android 11（Magisk 或 KernelSU）
+- USB 调试已开
+- 第一次运行必须在 Magisk / KSU 里 **永久允许 NanaCenter**
+- 构建：NixOS（`flake.nix`）或 Linux + JDK 17 + Android build-tools 34
+
+不走「显示在其他应用上层」，不走无障碍。
+
+---
+
+## 用 adb 安装
+
+```
+包名           io.github.kekeqwq.nanacenter
+说明书         io.github.kekeqwq.nanacenter/.LaunchActivity
+面板           io.github.kekeqwq.nanacenter/.PanelActivity
+服务           io.github.kekeqwq.nanacenter/.OverlayService
+中心键         gpio-keys  KEY_F1  （uid0 KeyDaemon EVIOCGRAB）
+冷光           /sys/devices/platform/pwm-leds/leds/cold_bar/brightness
+暖光           /sys/devices/platform/pwm-leds/leds/warm_bar/brightness
+字体           /system/fonts/NotoSansCJK-Regular.ttc  第 2 面（简体）
+```
+
+```bash
+adb uninstall io.github.kekeqwq.nanacenter   # 签名不同时
+adb install build/NanaCenter.apk
+adb shell am start -n io.github.kekeqwq.nanacenter/.LaunchActivity
+```
+
+**说明书必须写着版本 3.5。** 打开一次以注入开机脚本。Magisk 永久放行。
+
+直接弹出面板：
+
+```bash
+adb shell am start -n io.github.kekeqwq.nanacenter/.PanelActivity
+```
+
+回桌面：
+
+```bash
+adb shell input keyevent 3
+```
+
+## 开机
+
+注入后写入：
+
+- `/data/adb/service.d/99nanacenter.sh`
+- `/data/adb/modules/nanacenter/service.sh`（等 `sys.boot_completed`）
+- `/data/adb/modules/nanacenter/post-fs-data.sh`（`exit 0`）
+
+不要把读键放进 `post-fs-data`。
+
+## 日志
+
+```bash
+adb shell su -c 'tail -50 /data/local/tmp/nana.log'
+adb shell su -c 'cat /data/local/tmp/nana.jd.pid; cat /data/local/tmp/nana.ready'
+```
+
+| 日志 | 含义 |
+| --- | --- |
+| `KeyDaemon start pid=… uid=0` | uid0 Java 读键已起来 |
+| `JD_OK pid=…` | 注入成功 |
+| `kill n=N` | 清进程个数 |
+
+## 卸载与清理
+
+卸 APK **不会**清 Magisk 脚本和 `/data/local/tmp/nana*`。只删相关文件，**不要** `rm -rf /data/local/tmp`。
+
+```bash
+adb shell su -c '
+killall nana-keyd 2>/dev/null
+pid=$(cat /data/local/tmp/nana.jd.pid 2>/dev/null)
+[ -n "$pid" ] && kill -9 $pid 2>/dev/null
+rm -rf /data/adb/modules/nanacenter /data/adb/modules_update/nanacenter
+rm -f /data/adb/service.d/99nanacenter.sh
+rm -f /data/adb/ksu/service.d/99nanacenter.sh
+rm -f /data/adb/post-fs-data.d/99nanacenter.sh
+rm -f /data/local/tmp/nana*
+pm uninstall io.github.kekeqwq.nanacenter
+'
+```
+
+Magisk 若显示安全模式：正常重启，开机不要按音量键。不要再启用旧版 NanaCenter 模块。
+
+---
+
+## 在 NixOS 上构建
+
+`nixpkgs`：`nixos-unstable-small`。Android 套件：nixpkgs `androidenv`（build-tools 34 + `android.jar` 34）。只支持 **x86_64-linux**。纯 Java，无 NDK。
+
+```bash
+unzip NanaCenter-3.5-src.zip
+cd NanaCenter-3.5
+nix develop          # 第一次拉 SDK
+make apk             # build/NanaCenter.apk
+```
+
+或：
+
+```bash
+nix build            # result/NanaCenter.apk
+```
+
+## 不用 Nix
+
+```bash
+export ANDROID_SDK_ROOT=/path/to/android-sdk
+export ANDROID_BUILD_TOOLS=$ANDROID_SDK_ROOT/build-tools/34.0.0
+export ANDROID_JAR=$ANDROID_SDK_ROOT/platforms/android-34/android.jar
+make apk
+```
+
+无 Gradle：`javac -g:none`、`d8 --release`、`aapt`、`zipalign`、`apksigner`。
+
+## 源码结构
+
+```
+Makefile
+flake.nix
+AndroidManifest.xml
+src/io/github/kekeqwq/nanacenter/
+  LaunchActivity.java    说明书；必要时注入
+  PanelActivity.java     顶部浮窗 Dialog
+  OverlayService.java    前台保活 + Toast
+  CenterView.java        四区线稿
+  KeyDaemon.java         uid0 app_process：占键、清进程、SSID
+  KeyGrab.java           EVIOCGRAB KEY_F1
+  Root.java              开机脚本、su 仅首次注入
+  Cmd.java               写 nana.cmd fifo
+  Backlight.java         cold_bar / warm_bar
+  BootReceiver.java
+  Dark.java
+res/drawable/ic_launcher.xml
+LICENSE / COPYING
+```
+
+## 许可
+
+Copyright (C) 2026 kekeqwq
+
+NanaCenter is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+完整文本见 [`LICENSE`](LICENSE)。
+
+SPDX-License-Identifier: GPL-3.0-or-later
