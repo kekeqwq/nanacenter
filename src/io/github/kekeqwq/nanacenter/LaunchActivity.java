@@ -36,7 +36,7 @@ public class LaunchActivity extends Activity {
                     new java.io.FileReader("/data/local/tmp/nana.ver"));
             String v = r.readLine();
             r.close();
-            if (v == null || !v.trim().equals("3.6")) need = true;
+            if (v == null || !v.trim().equals("3.8")) need = true;
         } catch (Exception e) {
             need = true;
         }
@@ -46,7 +46,7 @@ public class LaunchActivity extends Activity {
             }, "nana-root").start();
         }
 
-        String ver = "3.6";
+        String ver = "3.8";
         try {
             ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ignored) { }
@@ -70,7 +70,7 @@ public class LaunchActivity extends Activity {
                 + "再按中心键，或点面板下方空白，关闭。\n\n"
                 + "中心键  " + (Root.daemonAlive() ? "uid0 Java 占用" : "首次将注入开机脚本") + "\n"
                 + "GPL-3.0-or-later · kekeqwq\n"
-                + "本弹窗必须写着版本 3.6。");
+                + "本弹窗必须写着版本 3.8。");
         col.addView(body);
 
         Button ok = new Button(this);

@@ -95,24 +95,102 @@ public final class KeyDaemon {
         else if (line.startsWith("rot ")) sh("settings put system accelerometer_rotation " + line.substring(4).trim());
     }
 
+    /** Exact extras from device dump. Not guessed. Skip does not apply to these. */
+    static final String[] EXTRA = {
+            "com.readmoo.mooreader.eink",
+            "com.readmoo.dict",
+            "com.readmoo.upgrade",
+            "acr.browser.barebones",
+            "net.toload.main.hd",
+            "com.android.music",
+            "com.android.musicfx",
+            "com.android.gallery3d",
+            "com.DeviceTest",
+            "com.product.test",
+            "com.cghs.stresstest",
+            "com.android.egg",
+            "com.android.dreams.basic",
+            "com.android.bips",
+            "com.android.printspooler",
+            "com.android.printservice.recommendation",
+            "com.android.traceur",
+            "com.android.cts.ctsshim",
+            "com.android.cts.priv.ctsshim",
+            "com.android.bookmarkprovider",
+            "com.android.htmlviewer",
+            "com.android.wallpaper.livepicker"
+    };
+
     private static void doKill() {
         int n = 0;
         String home = homePkg();
-        String list = out(new String[]{"pm", "list", "packages", "-3"});
-        String[] lines = list.split("\n");
-        for (int i = 0; i < lines.length; i++) {
-            String p = lines[i].trim();
-            if (p.startsWith("package:")) p = p.substring(8);
-            if (p.length() == 0 || p.equals(PKG) || p.equals(home)) continue;
-            if (p.equals("io.github.kekeqwq.nanaclean")) continue;
-            if (p.contains("magisk") || p.contains("kernelsu") || p.contains(".ksu")) continue;
-            if (p.startsWith("com.android.") || p.startsWith("com.google.android.")) continue;
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<String>();
+        addPkgs(set, out(new String[]{"pm", "list", "packages", "-3"}));
+        for (int i = 0; i < EXTRA.length; i++) set.add(EXTRA[i]);
+        addCmp(set, out(new String[]{"dumpsys", "activity", "recents"}));
+        java.util.Iterator<String> it = set.iterator();
+        while (it.hasNext()) {
+            String p = it.next();
+            if (skipKill(p, home)) {
+                it.remove();
+                continue;
+            }
             sh("am force-stop " + p);
             n++;
+            log("kill " + p);
         }
         write("/data/local/tmp/nana.killed", String.valueOf(n), false);
         try { new File("/data/local/tmp/nana.killed").setReadable(true, false); } catch (Exception ignored) { }
         log("kill n=" + n);
+    }
+
+    private static boolean skipKill(String p, String home) {
+        if (p.length() == 0 || p.equals(PKG) || p.equals(home)) return true;
+        if (extraPkg(p)) return false;
+        if (p.equals("io.github.kekeqwq.nanaclean")) return true;
+        if (p.contains("magisk") || p.contains("kernelsu") || p.contains(".ksu")) return true;
+        if (p.startsWith("com.android.") || p.startsWith("com.google.android.")) return true;
+        if (p.equals("android") || p.startsWith("android.")) return true;
+        if (p.startsWith("com.qualcomm.") || p.startsWith("com.rockchip.") || p.startsWith("com.tpv")) return true;
+        return false;
+    }
+
+    private static boolean extraPkg(String p) {
+        for (int i = 0; i < EXTRA.length; i++) if (EXTRA[i].equals(p)) return true;
+        return false;
+    }
+
+    private static void addPkgs(java.util.Set<String> set, String list) {
+        if (list == null || list.length() == 0) return;
+        String[] lines = list.split("\n");
+        for (int i = 0; i < lines.length; i++) {
+            String p = stripPkg(lines[i]);
+            if (p.length() > 0) set.add(p);
+        }
+    }
+
+    private static String stripPkg(String line) {
+        String p = line.trim();
+        if (p.startsWith("package:")) p = p.substring(8);
+        int c = p.indexOf(':');
+        if (c > 0 && p.startsWith("package")) p = p.substring(c + 1);
+        return p.trim();
+    }
+
+    private static void addCmp(java.util.Set<String> set, String dump) {
+        if (dump == null) return;
+        int i = 0;
+        while (true) {
+            int p = dump.indexOf("cmp=", i);
+            if (p < 0) break;
+            int sl = dump.indexOf('/', p);
+            if (sl < 0) break;
+            String pkg = dump.substring(p + 4, sl).trim();
+            int sp = pkg.lastIndexOf(' ');
+            if (sp >= 0) pkg = pkg.substring(sp + 1);
+            if (pkg.length() > 0) set.add(pkg);
+            i = sl + 1;
+        }
     }
 
     private static String homePkg() {

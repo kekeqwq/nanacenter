@@ -68,6 +68,9 @@ final class KeyGrab implements Runnable {
             } catch (Exception e) {
                 break;
             }
+            if (uinput != null) {
+                for (int i = 0; i < fds.length; i++) grab(fds[i]);
+            }
             boolean dead = false;
             for (int i = 0; i < fds.length; i++) {
                 int re = pf[i].revents;
@@ -233,7 +236,7 @@ final class KeyGrab implements Runnable {
     }
 
     private static void grab(FileDescriptor fd) {
-        ioctl(fd, EVIOCGRAB, 1);
+        try { ioctl(fd, EVIOCGRAB, 1); } catch (Throwable ignored) { }
     }
 
     private static void ioctl(FileDescriptor fd, int req, int val) {

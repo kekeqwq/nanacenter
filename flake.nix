@@ -28,7 +28,7 @@
       androidJar = "${sdk}/platforms/android-34/android.jar";
       nanacenter = pkgs.stdenvNoCC.mkDerivation {
         pname = "nanacenter";
-        version = "3.6";
+        version = "3.8";
         src = pkgs.lib.cleanSourceWith {
           src = ./.;
           filter = path: type:
@@ -92,7 +92,7 @@
           shellHook = ''
             export PATH="${buildTools}:$PATH"
             export LD_LIBRARY_PATH="${buildTools}/lib64''${LD_LIBRARY_PATH:+:}$LD_LIBRARY_PATH"
-            echo "NanaCenter 3.6  GPL-3.0-or-later"
+            echo "NanaCenter 3.8  GPL-3.0-or-later"
             echo "  make apk       -> build/NanaCenter.apk"
             echo "  nix build      -> result/NanaCenter.apk"
           '';
