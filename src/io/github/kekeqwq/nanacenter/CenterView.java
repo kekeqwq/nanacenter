@@ -19,7 +19,7 @@ import android.view.View;
  */
 public final class CenterView extends View {
     static final int NONE = 0, WIFI = 1, SW = 2, BR = 3, TP = 4;
-    static final int BACK = 5, HOME = 6, KILL = 7, LOCK = 8;
+    static final int BACK = 5, HOME = 6, KILL = 7, LOCK = 8, EPD = 9;
     static final float STROKE_DP = 2.25f;
 
     interface Host {
@@ -49,7 +49,7 @@ public final class CenterView extends View {
     private final RectF swR = new RectF();
     private final RectF brTrack = new RectF();
     private final RectF tpTrack = new RectF();
-    private final RectF[] keys = { new RectF(), new RectF(), new RectF(), new RectF() };
+    private final RectF[] keys = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
     private final Path heart = new Path();
     private final Path heartSrc = new Path();
     private final Matrix heartM = new Matrix();
@@ -187,7 +187,7 @@ public final class CenterView extends View {
         text.setColor(ink);
         text.setTextSize(12 * d);
         text.setTextAlign(Paint.Align.CENTER);
-        String foot = "NanaCenter 3.11 · GPL-3.0-or-later · © 2026 kekeqwq";
+        String foot = "NanaCenter 3.12 · GPL-3.0-or-later · © 2026 kekeqwq";
         c.drawText(foot, (x0 + x1) / 2f, y + z4 * 0.68f, text);
         text.setTextAlign(Paint.Align.LEFT);
     }
@@ -295,11 +295,11 @@ public final class CenterView extends View {
     }
 
     private void drawZone3(Canvas c, float l, float t, float r, float b, int ink, int paper) {
-        float cw = (r - l) / 4f;
+        float cw = (r - l) / 5f;
         String[] labels = {
-                "返回", "主页", "清进程", rotLock ? "已锁定" : "自动旋转"
+                "返回", "主页", "清进程", rotLock ? "锁定" : "旋转", "刷新"
         };
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             keys[i].set(l + i * cw, t, l + (i + 1) * cw, b);
             boolean inv = press == BACK + i;
             if (inv) {
@@ -337,7 +337,7 @@ public final class CenterView extends View {
         } else if (which == 2) {
             c.drawLine(mx - s, my - s, mx + s, my + s, line);
             c.drawLine(mx + s, my - s, mx - s, my + s, line);
-        } else {
+        } else if (which == 3) {
             box.set(mx - s * 1.1f, my - s * 0.2f, mx + s * 1.1f, my + s * 1.3f);
             c.drawRect(box, line);
             if (rotLock) {
@@ -348,6 +348,12 @@ public final class CenterView extends View {
                 c.drawLine(mx - s * 0.7f, my - s * 0.2f, mx - s * 0.7f, my - s, line);
                 c.drawLine(mx - s * 0.7f, my - s, mx + s * 0.7f, my - s, line);
             }
+        } else {
+            c.drawLine(mx - s, my + s * 0.25f, mx - s, my - s, line);
+            c.drawLine(mx - s, my - s, mx + s, my - s, line);
+            c.drawLine(mx + s, my - s, mx + s, my + s * 0.25f, line);
+            c.drawLine(mx - s, my + s * 0.25f, mx - s * 0.4f, my - s * 0.15f, line);
+            c.drawLine(mx - s, my + s * 0.25f, mx - s * 1.6f, my - s * 0.15f, line);
         }
     }
 
@@ -460,7 +466,7 @@ public final class CenterView extends View {
             host.onLight(lightOn);
             return;
         }
-        if (p >= BACK && p <= LOCK) {
+        if (p >= BACK && p <= EPD) {
             host.onNav(p - BACK);
         }
     }
@@ -473,7 +479,7 @@ public final class CenterView extends View {
                 && Math.abs(y - brTrack.centerY()) < 22 * d)) return BR;
         if (tpTrack.contains(x, y) || (x >= tpTrack.left && x <= tpTrack.right
                 && Math.abs(y - tpTrack.centerY()) < 22 * d)) return TP;
-        for (int i = 0; i < 4; i++) if (keys[i].contains(x, y)) return BACK + i;
+        for (int i = 0; i < 5; i++) if (keys[i].contains(x, y)) return BACK + i;
         return -1; // inside panel but not a control: swallow, no dismiss
     }
 

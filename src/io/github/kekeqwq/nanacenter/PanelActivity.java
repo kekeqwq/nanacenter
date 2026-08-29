@@ -295,6 +295,11 @@ public class PanelActivity extends Activity implements CenterView.Host {
             finish();
             return;
         }
+        if (which == 4) {
+            Cmd.send("epd");
+            finish();
+            return;
+        }
         final boolean next = !panel.rotLock;
         new Thread(new Runnable() {
             public void run() { Root.rotationSet(next); }

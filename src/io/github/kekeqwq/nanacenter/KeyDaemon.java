@@ -93,6 +93,25 @@ public final class KeyDaemon {
         else if (line.equals("wifi 0")) sh("svc wifi disable");
         else if (line.startsWith("key ")) sh("input keyevent " + line.substring(4).trim());
         else if (line.startsWith("rot ")) sh("settings put system accelerometer_rotation " + line.substring(4).trim());
+        else if (line.equals("epd")) doEpd();
+    }
+
+    /** Close panel first; wait until it is gone; then GC the e-ink. */
+    private static void doEpd() {
+        try { Thread.sleep(800); } catch (InterruptedException e) { return; }
+        String[] paths = {
+                "/sys/class/graphics/fb0/epd_refresh",
+                "/sys/class/graphics/fb0/refresh",
+                "/sys/class/graphics/fb0/epd_force_update",
+                "/sys/devices/platform/rk-fb/graphics/fb0/epd_refresh"
+        };
+        for (int i = 0; i < paths.length; i++) {
+            if (new File(paths[i]).exists()) write(paths[i], "1", false);
+        }
+        sh("settings put secure accessibility_display_inversion_enabled 1");
+        try { Thread.sleep(400); } catch (InterruptedException ignored) { }
+        sh("settings put secure accessibility_display_inversion_enabled 0");
+        log("epd");
     }
 
     /** Exact extras from device dump. Not guessed. Skip does not apply to these. */

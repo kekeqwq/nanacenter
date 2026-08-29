@@ -1,4 +1,4 @@
-# NanaCenter 3.11
+# NanaCenter 3.12
 
 给阉割了系统控制中心的 **Android 11 墨水屏阅读器** 用的根权限控制中心。
 
@@ -10,9 +10,10 @@
 - 主页 `□`  → 回桌面，立刻关面板
 - 清进程 `×`  → `am force-stop` 第三方 + 最近任务 + Readmoo/mooInk 系统阅读器（留桌面、Magisk、自己）
 - 自动旋转 / 已锁定 → 只写 `Settings.System.ACCELEROMETER_ROTATION`
+- 刷新 → 先关面板，等 800ms 后再全刷（sysfs + 反色一闪）
 
 包名：`io.github.kekeqwq.nanacenter`  
-版本：**3.11**（versionCode 41）  
+版本：**3.12**（versionCode 42）  
 日期：2026-08-29  
 许可：GNU GPL v3 或更新版本
 
@@ -46,7 +47,7 @@ adb install build/NanaCenter.apk
 adb shell am start -n io.github.kekeqwq.nanacenter/.LaunchActivity
 ```
 
-**说明书必须写着版本 3.11。** 打开一次以注入开机脚本。Magisk 永久放行。
+**说明书必须写着版本 3.12。** 打开一次以注入开机脚本。Magisk 永久放行。
 
 直接弹出面板：
 
@@ -116,8 +117,8 @@ Magisk 若显示安全模式：正常重启，开机不要按音量键。不要�
 `nixpkgs`：`nixos-unstable-small`。Android 套件：nixpkgs `androidenv`（build-tools 34 + `android.jar` 34）。只支持 **x86_64-linux**。纯 Java，无 NDK。
 
 ```bash
-unzip NanaCenter-3.11-src.zip
-cd NanaCenter-3.11
+unzip NanaCenter-3.12-src.zip
+cd NanaCenter-3.12
 nix develop          # 第一次拉 SDK
 make apk             # build/NanaCenter.apk
 ```
