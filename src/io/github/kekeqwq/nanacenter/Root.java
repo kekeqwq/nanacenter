@@ -45,6 +45,9 @@ final class Root {
                 + "dumpsys deviceidle whitelist +" + PKG + "\n"
                 + "chmod 660 /dev/input/event* 2>/dev/null\n"
                 + "chown root:input /dev/input/event* 2>/dev/null\n"
+                + "modprobe uinput 2>/dev/null\n"
+                + "for k in /vendor/lib/modules/uinput.ko /system/lib/modules/uinput.ko /system/lib64/modules/uinput.ko; do [ -f \"$k\" ] && insmod \"$k\" 2>/dev/null; done\n"
+                + "if [ ! -e /dev/uinput ]; then minor=$(awk '/uinput/{print $1}' /proc/misc); [ -n \"$minor\" ] && mknod /dev/uinput c 10 $minor; fi\n"
                 + "chmod 666 /dev/uinput /dev/input/uinput 2>/dev/null\n"
                 + "chmod 666 /sys/devices/platform/pwm-leds/leds/*/brightness 2>/dev/null\n"
                 + "chmod 777 /data/local/tmp 2>/dev/null\n"
@@ -55,7 +58,7 @@ final class Root {
                 + "  case \"$c\" in *nana-keyd*|*libnana-keyd*|*nanacenter.KeyDaemon*) kill -9 ${p#/proc/} 2>/dev/null;; esac\n"
                 + "done\n"
                 + "rm -f /data/local/tmp/nana-keyd /data/local/tmp/nana-keyd.pid\n"
-                + "echo 3.10 >/data/local/tmp/nana.ver\n"
+                + "echo 3.11 >/data/local/tmp/nana.ver\n"
                 + "chmod 666 /data/local/tmp/nana.ver\n"
                 + "APK=\"$1\"\n"
                 + "if [ -z \"$APK\" ] || [ ! -f \"$APK\" ]; then APK=$(pm path " + PKG + " 2>/dev/null | head -1 | cut -d: -f2); fi\n"
@@ -84,6 +87,9 @@ final class Root {
                 + "setenforce 0 2>/dev/null\n"
                 + "chmod 660 /dev/input/event* 2>/dev/null\n"
                 + "chown root:input /dev/input/event* 2>/dev/null\n"
+                + "modprobe uinput 2>/dev/null\n"
+                + "for k in /vendor/lib/modules/uinput.ko /system/lib/modules/uinput.ko /system/lib64/modules/uinput.ko; do [ -f \"$k\" ] && insmod \"$k\" 2>/dev/null; done\n"
+                + "if [ ! -e /dev/uinput ]; then minor=$(awk '/uinput/{print $1}' /proc/misc); [ -n \"$minor\" ] && mknod /dev/uinput c 10 $minor; fi\n"
                 + "chmod 666 /dev/uinput /dev/input/uinput 2>/dev/null\n"
                 + "if [ -f /data/local/tmp/nana-keyd.pid ]; then kill -9 $(cat /data/local/tmp/nana-keyd.pid) 2>/dev/null; fi\n"
                 + "killall nana-keyd 2>/dev/null\n"
@@ -118,7 +124,7 @@ final class Root {
         put("/data/adb/service.d/99nanacenter.sh", bootSh());
         put("/data/adb/ksu/service.d/99nanacenter.sh", bootSh());
         put("/data/adb/modules/nanacenter/module.prop",
-                "id=nanacenter\nname=NanaCenter\nversion=3.10\nversionCode=40\n"
+                "id=nanacenter\nname=NanaCenter\nversion=3.11\nversionCode=41\n"
                         + "author=kekeqwq\ndescription=pure Java KEY_F1, uid0 app_process, no keyd\n");
         put("/data/adb/modules/nanacenter/service.sh", bootSh());
         put("/data/adb/modules/nanacenter/post-fs-data.sh", postFsSh());

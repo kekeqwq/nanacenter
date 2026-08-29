@@ -142,38 +142,72 @@ final class KeyGrab implements Runnable {
         }
         if (uinput != null) {
             try { Os.write(uinput, b, off, sz); } catch (Exception ignored) { }
+        } else if (type == EV_KEY) {
+            passAndroid(code, value);
         }
+    }
+
+    private static int androidKey(int code) {
+        if (code == 103) return 19;
+        if (code == 108) return 20;
+        if (code == 105) return 21;
+        if (code == 106) return 22;
+        if (code == 104) return 92;
+        if (code == 109) return 93;
+        if (code == 115) return 24;
+        if (code == 114) return 25;
+        return 0;
+    }
+
+    private static boolean passLogged;
+
+    private void passAndroid(int code, int value) {
+        if (value != 1) return;
+        int a = androidKey(code);
+        if (a == 0) return;
+        if (!passLogged) { passLogged = true; log("page via input keyevent"); }
+        try {
+            Process p = Runtime.getRuntime().exec(new String[]{
+                    "input", "keyevent", String.valueOf(a)});
+            try { p.getInputStream().close(); } catch (Exception ignored) { }
+            try { p.getErrorStream().close(); } catch (Exception ignored) { }
+            try { p.getOutputStream().close(); } catch (Exception ignored) { }
+        } catch (Exception ignored) { }
     }
 
     private FileDescriptor openUinput() {
         String[] paths = { "/dev/uinput", "/dev/input/uinput" };
+        int[] sizes = { 1116, 1252, 1148, 1100, 1084, 1068, 92 };
         for (int p = 0; p < paths.length; p++) {
-            FileDescriptor fd = null;
-            try {
-                fd = Os.open(paths[p], OsConstants.O_RDWR, 0);
-                ioctl(fd, UI_SET_EVBIT, EV_SYN);
-                ioctl(fd, UI_SET_EVBIT, EV_KEY);
-                ioctl(fd, UI_SET_EVBIT, EV_MSC);
-                for (int k = 1; k < 256; k++) {
-                    if (k == KEY_F1) continue;
-                    ioctl(fd, UI_SET_KEYBIT, k);
+            for (int s = 0; s < sizes.length; s++) {
+                FileDescriptor fd = null;
+                try {
+                    fd = Os.open(paths[p], OsConstants.O_RDWR, 0);
+                    ioctl(fd, UI_SET_EVBIT, EV_SYN);
+                    ioctl(fd, UI_SET_EVBIT, EV_KEY);
+                    ioctl(fd, UI_SET_EVBIT, EV_MSC);
+                    for (int k = 1; k < 256; k++) {
+                        if (k == KEY_F1) continue;
+                        ioctl(fd, UI_SET_KEYBIT, k);
+                    }
+                    for (int m = 0; m < 8; m++) ioctl(fd, UI_SET_MSCBIT, m);
+                    byte[] udev = new byte[sizes[s]];
+                    byte[] name = "nana-pass".getBytes("UTF-8");
+                    System.arraycopy(name, 0, udev, 0, name.length);
+                    udev[80] = 0x03;
+                    udev[82] = 0x4e;
+                    udev[84] = 0x01;
+                    udev[86] = 0x01;
+                    Os.write(fd, udev, 0, udev.length);
+                    ioctl(fd, UI_DEV_CREATE, 0);
+                    log("uinput ok " + paths[p] + " sz=" + sizes[s]);
+                    return fd;
+                } catch (Exception e) {
+                    Throwable c = e.getCause();
+                    log("uinput " + paths[p] + " sz=" + sizes[s] + " " + e
+                            + (c != null ? " |" + c : ""));
+                    if (fd != null) try { Os.close(fd); } catch (Exception ignored) { }
                 }
-                for (int m = 0; m < 8; m++) ioctl(fd, UI_SET_MSCBIT, m);
-                byte[] udev = new byte[1116];
-                byte[] name = "nana-pass".getBytes("UTF-8");
-                System.arraycopy(name, 0, udev, 0, name.length);
-                udev[80] = 0x03;
-                udev[82] = 0x4e;
-                udev[84] = 0x01;
-                udev[86] = 0x01;
-                Os.write(fd, udev, 0, udev.length);
-                ioctl(fd, UI_DEV_CREATE, 0);
-                log("uinput ok " + paths[p]);
-                return fd;
-            } catch (Exception e) {
-                Throwable c = e instanceof java.lang.reflect.InvocationTargetException ? e.getCause() : e.getCause();
-                log("uinput " + paths[p] + " " + e + (c != null ? " |" + c : ""));
-                if (fd != null) try { Os.close(fd); } catch (Exception ignored) { }
             }
         }
         return null;
