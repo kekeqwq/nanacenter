@@ -1,4 +1,4 @@
-# NanaCenter 3.8
+# NanaCenter 3.9
 
 给阉割了系统控制中心的 **Android 11 墨水屏阅读器** 用的根权限控制中心。
 
@@ -12,7 +12,7 @@
 - 自动旋转 / 已锁定 → 只写 `Settings.System.ACCELEROMETER_ROTATION`
 
 包名：`io.github.kekeqwq.nanacenter`  
-版本：**3.8**（versionCode 38）  
+版本：**3.9**（versionCode 39）  
 日期：2026-08-29  
 许可：GNU GPL v3 或更新版本
 
@@ -46,7 +46,7 @@ adb install build/NanaCenter.apk
 adb shell am start -n io.github.kekeqwq.nanacenter/.LaunchActivity
 ```
 
-**说明书必须写着版本 3.8。** 打开一次以注入开机脚本。Magisk 永久放行。
+**说明书必须写着版本 3.9。** 打开一次以注入开机脚本。Magisk 永久放行。
 
 直接弹出面板：
 
@@ -68,7 +68,7 @@ adb shell input keyevent 3
 - `/data/adb/modules/nanacenter/service.sh`（等 `sys.boot_completed`）
 - `/data/adb/modules/nanacenter/post-fs-data.sh`（`exit 0`）
 
-不要把读键放进 `post-fs-data`。
+不要把读键放进 `post-fs-data`。输入节点保持 `660 root:input`（不再 666），应用进程打不开 gpio-keys，无法抢 grab。KeyDaemon 另有 20ms 线程反复 `EVIOCGRAB`，已打开的阅读器 fd 也会被抢回来。
 
 上下翻页键与中心键在同一 `gpio-keys` 节点。整设备 `EVIOCGRAB` 后，非 F1 事件写入虚拟键 `nana-pass`。每轮 poll（≤2s）再 `EVIOCGRAB` 一次，把 mooInk 等后抢的占用抢回来。若日志出现 `uinput fail`，则退化为不 grab。
 
@@ -116,8 +116,8 @@ Magisk 若显示安全模式：正常重启，开机不要按音量键。不要�
 `nixpkgs`：`nixos-unstable-small`。Android 套件：nixpkgs `androidenv`（build-tools 34 + `android.jar` 34）。只支持 **x86_64-linux**。纯 Java，无 NDK。
 
 ```bash
-unzip NanaCenter-3.8-src.zip
-cd NanaCenter-3.8
+unzip NanaCenter-3.9-src.zip
+cd NanaCenter-3.9
 nix develop          # 第一次拉 SDK
 make apk             # build/NanaCenter.apk
 ```

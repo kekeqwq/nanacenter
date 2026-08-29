@@ -43,8 +43,8 @@ final class KeyGrab implements Runnable {
             FileDescriptor[] fds = openAll(grab);
             if (fds.length > 0) {
                 ok = true;
-                log(grab ? "grab+pass KEY_F1 only" : "nograb listen KEY_F1");
-                loop(fds);
+                log(grab ? "grab+pass KEY_F1 steal 20ms" : "nograb listen KEY_F1");
+                loop(fds, grab);
                 ok = false;
             }
             closeUinput();
@@ -52,7 +52,7 @@ final class KeyGrab implements Runnable {
         }
     }
 
-    private void loop(FileDescriptor[] fds) {
+    private void loop(FileDescriptor[] fds, boolean steal) {
         StructPollfd[] pf = new StructPollfd[fds.length];
         byte[][] buf = new byte[fds.length][256];
         int[] fill = new int[fds.length];
@@ -62,14 +62,24 @@ final class KeyGrab implements Runnable {
             pf[i].fd = fds[i];
             pf[i].events = (short) OsConstants.POLLIN;
         }
+        Thread thief = null;
+        if (steal) {
+            thief = new Thread(new Runnable() {
+                public void run() {
+                    while (!Thread.currentThread().isInterrupted()) {
+                        for (int i = 0; i < fds.length; i++) grab(fds[i]);
+                        try { Thread.sleep(20); } catch (InterruptedException e) { return; }
+                    }
+                }
+            }, "nana-steal");
+            thief.start();
+        }
+        try {
         while (!Thread.currentThread().isInterrupted()) {
             try {
                 Os.poll(pf, 2000);
             } catch (Exception e) {
                 break;
-            }
-            if (uinput != null) {
-                for (int i = 0; i < fds.length; i++) grab(fds[i]);
             }
             boolean dead = false;
             for (int i = 0; i < fds.length; i++) {
@@ -101,8 +111,11 @@ final class KeyGrab implements Runnable {
             }
             if (dead) break;
         }
-        for (int i = 0; i < fds.length; i++) {
-            try { Os.close(fds[i]); } catch (Exception ignored) { }
+        } finally {
+            if (thief != null) thief.interrupt();
+            for (int i = 0; i < fds.length; i++) {
+                try { Os.close(fds[i]); } catch (Exception ignored) { }
+            }
         }
     }
 
@@ -227,12 +240,21 @@ final class KeyGrab implements Runnable {
         FileDescriptor fd = null;
         try {
             fd = Os.open(path, OsConstants.O_RDONLY, 0);
-            if (grab) grab(fd);
+            if (grab) {
+                grab(fd);
+                lockNode(path);
+            }
             return fd;
         } catch (Exception e) {
             if (fd != null) try { Os.close(fd); } catch (Exception ignored) { }
             return null;
         }
+    }
+
+    private static void lockNode(String path) {
+        try { Os.chown(path, 0, 1004); } catch (Exception ignored) { }
+        try { Os.chmod(path, 0660); } catch (Exception ignored) { }
+        log("lock " + path + " 660 input");
     }
 
     private static void grab(FileDescriptor fd) {
