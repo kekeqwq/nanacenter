@@ -1,10 +1,10 @@
-# NanaCenter 3.5
+# NanaCenter 3.6
 
 给阉割了系统控制中心的 **Android 11 墨水屏阅读器** 用的根权限控制中心。
 
 物理 **中心键 KEY_F1**（`gpio-keys`）呼出；再按或点面板下方空白处关闭。无浮动图标。无动画。黑白线稿。点按反色只作瞬间反馈。
 
-纯 Java。Magisk 只负责开机后用 `app_process` 拉起 **uid 0** 的 `KeyDaemon`：进程内 `EVIOCGRAB` KEY_F1，再 `am start` 面板。运行时按键不走 `su`，没有 native。`post-fs-data.sh` 为空，不会卡开机动画。
+纯 Java。Magisk 只负责开机后用 `app_process` 拉起 **uid 0** 的 `KeyDaemon`：对 `gpio-keys` 做 `EVIOCGRAB`，只吞 **KEY_F1**，上下翻页等其它键经 `/dev/uinput` 回注。面板用 `am start`。运行时按键不走 `su`，没有 native。`post-fs-data.sh` 为空，不会卡开机动画。
 
 - 返回 `‹`  → `KEYCODE_BACK`，立刻关面板
 - 主页 `□`  → 回桌面，立刻关面板
@@ -12,8 +12,8 @@
 - 自动旋转 / 已锁定 → 只写 `Settings.System.ACCELEROMETER_ROTATION`
 
 包名：`io.github.kekeqwq.nanacenter`  
-版本：**3.5**（versionCode 35）  
-日期：2026-08-28  
+版本：**3.6**（versionCode 36）  
+日期：2026-08-29  
 许可：GNU GPL v3 或更新版本
 
 ## 依赖
@@ -34,7 +34,7 @@
 说明书         io.github.kekeqwq.nanacenter/.LaunchActivity
 面板           io.github.kekeqwq.nanacenter/.PanelActivity
 服务           io.github.kekeqwq.nanacenter/.OverlayService
-中心键         gpio-keys  KEY_F1  （uid0 KeyDaemon EVIOCGRAB）
+中心键         gpio-keys  KEY_F1  （uid0 EVIOCGRAB，其它键 uinput 回注）
 冷光           /sys/devices/platform/pwm-leds/leds/cold_bar/brightness
 暖光           /sys/devices/platform/pwm-leds/leds/warm_bar/brightness
 字体           /system/fonts/NotoSansCJK-Regular.ttc  第 2 面（简体）
@@ -46,7 +46,7 @@ adb install build/NanaCenter.apk
 adb shell am start -n io.github.kekeqwq.nanacenter/.LaunchActivity
 ```
 
-**说明书必须写着版本 3.5。** 打开一次以注入开机脚本。Magisk 永久放行。
+**说明书必须写着版本 3.6。** 打开一次以注入开机脚本。Magisk 永久放行。
 
 直接弹出面板：
 
@@ -70,6 +70,8 @@ adb shell input keyevent 3
 
 不要把读键放进 `post-fs-data`。
 
+上下翻页键与中心键在同一 `gpio-keys` 节点。3.6 整设备 `EVIOCGRAB` 后，非 F1 事件写入虚拟键 `nana-pass`，阅读器软件仍能翻页。若日志出现 `uinput fail`，则退化为不 grab（翻页正常，中心键不再独占）。
+
 ## 日志
 
 ```bash
@@ -80,6 +82,8 @@ adb shell su -c 'cat /data/local/tmp/nana.jd.pid; cat /data/local/tmp/nana.ready
 | 日志 | 含义 |
 | --- | --- |
 | `KeyDaemon start pid=… uid=0` | uid0 Java 读键已起来 |
+| `uinput ok /dev/uinput` | 翻页键回注已建立 |
+| `grab+pass KEY_F1 only` | 只吞中心键，其它键回注 |
 | `JD_OK pid=…` | 注入成功 |
 | `kill n=N` | 清进程个数 |
 
@@ -110,8 +114,8 @@ Magisk 若显示安全模式：正常重启，开机不要按音量键。不要�
 `nixpkgs`：`nixos-unstable-small`。Android 套件：nixpkgs `androidenv`（build-tools 34 + `android.jar` 34）。只支持 **x86_64-linux**。纯 Java，无 NDK。
 
 ```bash
-unzip NanaCenter-3.5-src.zip
-cd NanaCenter-3.5
+unzip NanaCenter-3.6-src.zip
+cd NanaCenter-3.6
 nix develop          # 第一次拉 SDK
 make apk             # build/NanaCenter.apk
 ```
@@ -145,7 +149,7 @@ src/io/github/kekeqwq/nanacenter/
   OverlayService.java    前台保活 + Toast
   CenterView.java        四区线稿
   KeyDaemon.java         uid0 app_process：占键、清进程、SSID
-  KeyGrab.java           EVIOCGRAB KEY_F1
+  KeyGrab.java           EVIOCGRAB gpio-keys；吞 KEY_F1，其它键 uinput 回注
   Root.java              开机脚本、su 仅首次注入
   Cmd.java               写 nana.cmd fifo
   Backlight.java         cold_bar / warm_bar
