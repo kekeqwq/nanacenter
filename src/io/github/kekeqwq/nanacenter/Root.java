@@ -55,7 +55,7 @@ final class Root {
                 + "  case \"$c\" in *nana-keyd*|*libnana-keyd*|*nanacenter.KeyDaemon*) kill -9 ${p#/proc/} 2>/dev/null;; esac\n"
                 + "done\n"
                 + "rm -f /data/local/tmp/nana-keyd /data/local/tmp/nana-keyd.pid\n"
-                + "echo 3.9 >/data/local/tmp/nana.ver\n"
+                + "echo 3.10 >/data/local/tmp/nana.ver\n"
                 + "chmod 666 /data/local/tmp/nana.ver\n"
                 + "APK=\"$1\"\n"
                 + "if [ -z \"$APK\" ] || [ ! -f \"$APK\" ]; then APK=$(pm path " + PKG + " 2>/dev/null | head -1 | cut -d: -f2); fi\n"
@@ -118,7 +118,7 @@ final class Root {
         put("/data/adb/service.d/99nanacenter.sh", bootSh());
         put("/data/adb/ksu/service.d/99nanacenter.sh", bootSh());
         put("/data/adb/modules/nanacenter/module.prop",
-                "id=nanacenter\nname=NanaCenter\nversion=3.9\nversionCode=39\n"
+                "id=nanacenter\nname=NanaCenter\nversion=3.10\nversionCode=40\n"
                         + "author=kekeqwq\ndescription=pure Java KEY_F1, uid0 app_process, no keyd\n");
         put("/data/adb/modules/nanacenter/service.sh", bootSh());
         put("/data/adb/modules/nanacenter/post-fs-data.sh", postFsSh());

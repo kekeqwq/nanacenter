@@ -30,6 +30,10 @@ final class KeyGrab implements Runnable {
     private final Runnable fire;
     private long last;
     private FileDescriptor uinput;
+    private static Method ioctlM;
+    private static Object ioctlOs;
+    private static boolean ioctlRawFd;
+    private static long lastGrabFail;
 
     KeyGrab(Runnable fire) {
         this.fire = fire;
@@ -38,13 +42,12 @@ final class KeyGrab implements Runnable {
     public void run() {
         while (!Thread.currentThread().isInterrupted()) {
             uinput = openUinput();
-            boolean grab = uinput != null;
-            if (!grab) log("uinput fail, listen without grab");
-            FileDescriptor[] fds = openAll(grab);
+            if (uinput == null) log("uinput fail; still grabbing KEY_F1");
+            FileDescriptor[] fds = openAll(true);
             if (fds.length > 0) {
                 ok = true;
-                log(grab ? "grab+pass KEY_F1 steal 20ms" : "nograb listen KEY_F1");
-                loop(fds, grab);
+                log(uinput != null ? "grab+pass steal 20ms" : "grab NO uinput");
+                loop(fds, true);
                 ok = false;
             }
             closeUinput();
@@ -159,7 +162,7 @@ final class KeyGrab implements Runnable {
                 byte[] udev = new byte[1116];
                 byte[] name = "nana-pass".getBytes("UTF-8");
                 System.arraycopy(name, 0, udev, 0, name.length);
-                udev[80] = 0x19;
+                udev[80] = 0x03;
                 udev[82] = 0x4e;
                 udev[84] = 0x01;
                 udev[86] = 0x01;
@@ -168,7 +171,8 @@ final class KeyGrab implements Runnable {
                 log("uinput ok " + paths[p]);
                 return fd;
             } catch (Exception e) {
-                log("uinput " + paths[p] + " " + e);
+                Throwable c = e instanceof java.lang.reflect.InvocationTargetException ? e.getCause() : e.getCause();
+                log("uinput " + paths[p] + " " + e + (c != null ? " |" + c : ""));
                 if (fd != null) try { Os.close(fd); } catch (Exception ignored) { }
             }
         }
@@ -227,13 +231,8 @@ final class KeyGrab implements Runnable {
             FileDescriptor fd = openDev("/dev/input/event6", grab);
             if (fd != null) gpio.add(fd);
         }
-        if (!gpio.isEmpty()) {
-            for (int i = 0; i < other.size(); i++) {
-                try { Os.close(other.get(i)); } catch (Exception ignored) { }
-            }
-            return gpio.toArray(new FileDescriptor[gpio.size()]);
-        }
-        return other.toArray(new FileDescriptor[other.size()]);
+        gpio.addAll(other);
+        return gpio.toArray(new FileDescriptor[gpio.size()]);
     }
 
     private static FileDescriptor openDev(String path, boolean grab) {
@@ -243,6 +242,7 @@ final class KeyGrab implements Runnable {
             if (grab) {
                 grab(fd);
                 lockNode(path);
+                log("open " + path + " grabbed");
             }
             return fd;
         } catch (Exception e) {
@@ -258,17 +258,85 @@ final class KeyGrab implements Runnable {
     }
 
     private static void grab(FileDescriptor fd) {
-        try { ioctl(fd, EVIOCGRAB, 1); } catch (Throwable ignored) { }
+        if (ioctlOk(fd, EVIOCGRAB, 1)) return;
+        long n = System.currentTimeMillis();
+        if (n - lastGrabFail > 4000) {
+            lastGrabFail = n;
+            log("GRAB fail");
+        }
     }
 
     private static void ioctl(FileDescriptor fd, int req, int val) {
+        if (!ioctlOk(fd, req, val)) throw new RuntimeException("ioctl 0x" + Integer.toHexString(req));
+    }
+
+    private static boolean ioctlOk(FileDescriptor fd, int req, int val) {
         try {
-            Class<?> ref = Class.forName("android.system.Int32Ref");
-            Object arg = ref.getConstructor(int.class).newInstance(Integer.valueOf(val));
-            Method m = Os.class.getMethod("ioctlInt", FileDescriptor.class, int.class, ref);
-            m.invoke(null, fd, Integer.valueOf(req), arg);
+            Class<?> refCl = Class.forName("android.system.Int32Ref");
+            Object arg = refCl.getConstructor(int.class).newInstance(Integer.valueOf(val));
+            if (ioctlM != null) {
+                Object target = ioctlOs;
+                if (ioctlRawFd) {
+                    ioctlM.invoke(target, Integer.valueOf(rawFd(fd)), Integer.valueOf(req), arg);
+                } else {
+                    ioctlM.invoke(target, fd, Integer.valueOf(req), arg);
+                }
+                return true;
+            }
+            // android.system.Os.ioctlInt(FileDescriptor, int, Int32Ref)
+            try {
+                Method m = Os.class.getMethod("ioctlInt", FileDescriptor.class, int.class, refCl);
+                m.invoke(null, fd, Integer.valueOf(req), arg);
+                ioctlM = m;
+                ioctlOs = null;
+                ioctlRawFd = false;
+                log("ioctl via Os.ioctlInt");
+                return true;
+            } catch (Throwable t) { /* next */ }
+            // libcore.io.Libcore.os
+            try {
+                Object os = Class.forName("libcore.io.Libcore").getField("os").get(null);
+                Method[] ms = os.getClass().getMethods();
+                for (int i = 0; i < ms.length; i++) {
+                    if (!ms[i].getName().equals("ioctlInt")) continue;
+                    Class<?>[] p = ms[i].getParameterTypes();
+                    if (p.length != 3) continue;
+                    arg = refCl.getConstructor(int.class).newInstance(Integer.valueOf(val));
+                    if (p[0] == FileDescriptor.class) {
+                        ms[i].invoke(os, fd, Integer.valueOf(req), arg);
+                        ioctlM = ms[i];
+                        ioctlOs = os;
+                        ioctlRawFd = false;
+                        log("ioctl via Libcore fd");
+                        return true;
+                    }
+                    if (p[0] == int.class || p[0] == Integer.TYPE) {
+                        ms[i].invoke(os, Integer.valueOf(rawFd(fd)), Integer.valueOf(req), arg);
+                        ioctlM = ms[i];
+                        ioctlOs = os;
+                        ioctlRawFd = true;
+                        log("ioctl via Libcore raw");
+                        return true;
+                    }
+                }
+            } catch (Throwable t) {
+                log("ioctl Libcore " + t + " " + t.getCause());
+            }
         } catch (Throwable t) {
-            throw new RuntimeException(t);
+            log("ioctl " + t + " " + t.getCause());
+        }
+        return false;
+    }
+
+    private static int rawFd(FileDescriptor fd) throws Exception {
+        try {
+            Method m = FileDescriptor.class.getDeclaredMethod("getInt$");
+            m.setAccessible(true);
+            return ((Integer) m.invoke(fd)).intValue();
+        } catch (Throwable t) {
+            java.lang.reflect.Field f = FileDescriptor.class.getDeclaredField("descriptor");
+            f.setAccessible(true);
+            return f.getInt(fd);
         }
     }
 

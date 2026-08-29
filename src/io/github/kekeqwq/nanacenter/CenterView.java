@@ -187,7 +187,7 @@ public final class CenterView extends View {
         text.setColor(ink);
         text.setTextSize(12 * d);
         text.setTextAlign(Paint.Align.CENTER);
-        String foot = "NanaCenter 3.9 · GPL-3.0-or-later · © 2026 kekeqwq";
+        String foot = "NanaCenter 3.10 · GPL-3.0-or-later · © 2026 kekeqwq";
         c.drawText(foot, (x0 + x1) / 2f, y + z4 * 0.68f, text);
         text.setTextAlign(Paint.Align.LEFT);
     }
